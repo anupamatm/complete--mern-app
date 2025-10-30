@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../services/api';
+import { Link } from 'react-router-dom';
 import ProductForm from '../components/ProductForm';
 import Modal from '../components/Modal';
 import { useAuth } from '../context/AuthContext';
@@ -106,9 +107,13 @@ export default function Products() {
         {items.map(p => (
           <div className="col-md-4" key={p._id}>
             <div className="card mb-3">
-              {p.imageUrl && <img src={(p.imageUrl.startsWith('http') ? p.imageUrl : `${import.meta.env.VITE_API_URL}${p.imageUrl}`)} alt="" className="card-img-top" style={{ height: 180, objectFit: 'cover' }} />}
+              {p.imageUrl && (
+                <Link to={`/products/${p._id}`}>
+                  <img src={(p.imageUrl.startsWith('http') ? p.imageUrl : `${import.meta.env.VITE_API_URL}${p.imageUrl}`)} alt="" className="card-img-top" style={{ height: 180, objectFit: 'cover' }} />
+                </Link>
+              )}
               <div className="card-body">
-                <h5 className="card-title">{p.name}</h5>
+                <h5 className="card-title"><Link to={`/products/${p._id}`} className="stretched-link text-decoration-none">{p.name}</Link></h5>
                 <p className="card-text">{p.description}</p>
                 <p className="mb-1"><strong>Price:</strong> ${p.price}</p>
                 {p.category && <p className="mb-1"><strong>Category:</strong> {p.category.name}</p>}
