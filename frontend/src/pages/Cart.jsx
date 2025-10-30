@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Modal from '../components/Modal';
 
 export default function Cart() {
   const { loading } = useAuth();
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPrice, setTotalPrice] = useState(0);
@@ -125,6 +127,11 @@ export default function Cart() {
       setTotalPrice(0);
       window.dispatchEvent(new Event('cartUpdated'));
       setCheckoutMode('summary');
+      // show confirmation and navigate to My Orders
+      alert(`Payment successful — order #${order._id || order.id}`);
+      setShowCheckout(false);
+      // navigate user to orders page
+      navigate('/orders');
     } catch (err) {
       alert(err?.response?.data?.message || err.message);
     }
