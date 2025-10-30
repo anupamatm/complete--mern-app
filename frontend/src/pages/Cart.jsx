@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
+import Modal from '../components/Modal';
 
 export default function Cart() {
   const { loading } = useAuth();
@@ -10,6 +11,10 @@ export default function Cart() {
   const [totalPrice, setTotalPrice] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [checkoutMode, setCheckoutMode] = useState('form'); // 'form' | 'summary'
+  const [address, setAddress] = useState({ fullName: '', line1: '', line2: '', city: '', postal: '', phone: '' });
+  const [orderSummary, setOrderSummary] = useState(null);
 
   const fetchCart = async () => {
     try {
@@ -75,6 +80,56 @@ export default function Cart() {
     }
   };
 
+  const startCheckout = () => {
+    setAddress({ fullName: '', line1: '', line2: '', city: '', postal: '', phone: '' });
+    setCheckoutMode('form');
+    setOrderSummary(null);
+    setShowCheckout(true);
+  };
+
+  // After filling address, show a review page (payment is mocked). Actual order is created on Pay.
+  const submitCheckout = (e) => {
+    e.preventDefault();
+    if (!address.fullName || !address.line1 || !address.city || !address.postal) {
+      alert('Please fill name, address line 1, city and postal code');
+      return;
+    }
+    const localSummary = {
+      id: null,
+      items: items.map(it => ({ name: it.product.name, qty: it.qty, price: it.product.price })),
+      totalItems,
+      totalPrice,
+      address
+    };
+    setOrderSummary(localSummary);
+    setCheckoutMode('review');
+  };
+
+  // Mock payment step, then create order on server and send invoice
+  const processPayment = async () => {
+    try {
+      // simulate a small delay for payment
+      await new Promise(r => setTimeout(r, 700));
+      const res = await api.post('/api/orders', { address });
+      const order = res.data;
+      setOrderSummary({
+        id: order._1 || order._id || order.id,
+        items: order.items.map(it => ({ name: it.name, qty: it.qty, price: it.price })),
+        totalItems: order.totalItems,
+        totalPrice: order.totalPrice,
+        address: order.address
+      });
+      // clear local cart state
+      setItems([]);
+      setTotalItems(0);
+      setTotalPrice(0);
+      window.dispatchEvent(new Event('cartUpdated'));
+      setCheckoutMode('summary');
+    } catch (err) {
+      alert(err?.response?.data?.message || err.message);
+    }
+  };
+
   if (loading) return <div className="container">Loading...</div>;
   if (error) return <div className="container text-danger">{error}</div>;
 
@@ -84,6 +139,7 @@ export default function Cart() {
         <h2>Your Cart ({totalItems})</h2>
         <div>
           <Link className="btn btn-secondary me-2" to="/products">Continue shopping</Link>
+          <button className="btn btn-primary me-2" onClick={startCheckout} disabled={items.length === 0}>Checkout</button>
           <button className="btn btn-danger" onClick={clearCart} disabled={items.length === 0}>Clear</button>
         </div>
       </div>
@@ -111,6 +167,86 @@ export default function Cart() {
           ))}
           <div className="list-group-item d-flex justify-content-end align-items-center">
             <div>
+              {showCheckout && (
+                <Modal title={checkoutMode === 'form' ? 'Checkout' : 'Order confirmation'} onClose={() => { setShowCheckout(false); setOrderSummary(null); }}>
+                  {checkoutMode === 'form' ? (
+                    <form onSubmit={submitCheckout}>
+                      <div className="mb-2">
+                        <label className="form-label">Full name</label>
+                        <input className="form-control" value={address.fullName} onChange={e => setAddress(a => ({ ...a, fullName: e.target.value }))} required />
+                      </div>
+                      <div className="mb-2">
+                        <label className="form-label">Address line 1</label>
+                        <input className="form-control" value={address.line1} onChange={e => setAddress(a => ({ ...a, line1: e.target.value }))} required />
+                      </div>
+                      <div className="mb-2">
+                        <label className="form-label">Address line 2</label>
+                        <input className="form-control" value={address.line2} onChange={e => setAddress(a => ({ ...a, line2: e.target.value }))} />
+                      </div>
+                      <div className="row">
+                        <div className="col-md-6 mb-2">
+                          <label className="form-label">City</label>
+                          <input className="form-control" value={address.city} onChange={e => setAddress(a => ({ ...a, city: e.target.value }))} required />
+                        </div>
+                        <div className="col-md-6 mb-2">
+                          <label className="form-label">Postal code</label>
+                          <input className="form-control" value={address.postal} onChange={e => setAddress(a => ({ ...a, postal: e.target.value }))} required />
+                        </div>
+                      </div>
+                      <div className="mb-2">
+                        <label className="form-label">Phone</label>
+                        <input className="form-control" value={address.phone} onChange={e => setAddress(a => ({ ...a, phone: e.target.value }))} />
+                      </div>
+                      <div className="d-flex gap-2">
+                  <button className="btn btn-primary" type="submit">Review</button>
+                        <button type="button" className="btn btn-secondary" onClick={() => { setShowCheckout(false); setOrderSummary(null); }}>Cancel</button>
+                      </div>
+                    </form>
+                  ) : checkoutMode === 'review' ? (
+                    <div>
+                      <h5>Review your order</h5>
+                      <div className="mb-2">Items:</div>
+                      <ul>
+                        {orderSummary.items.map((it, idx) => <li key={idx}>{it.qty} × {it.name} — ${it.price}</li>)}
+                      </ul>
+                      <div className="fw-bold">Total: ${orderSummary.totalPrice.toFixed(2)}</div>
+                      <div className="mt-3">
+                        <h6>Ship to</h6>
+                        <div>{orderSummary.address.fullName}</div>
+                        <div>{orderSummary.address.line1}</div>
+                        {orderSummary.address.line2 && <div>{orderSummary.address.line2}</div>}
+                        <div>{orderSummary.address.city} — {orderSummary.address.postal}</div>
+                        {orderSummary.address.phone && <div>Phone: {orderSummary.address.phone}</div>}
+                      </div>
+                      <div className="d-flex gap-2 mt-3">
+                        <button className="btn btn-success" onClick={processPayment}>Pay (mock)</button>
+                        <button className="btn btn-secondary" onClick={() => setCheckoutMode('form')}>Back</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <h5>Order #{orderSummary.id}</h5>
+                      <div className="mb-2">Items:</div>
+                      <ul>
+                        {orderSummary.items.map((it, idx) => <li key={idx}>{it.qty} × {it.name} — ${it.price}</li>)}
+                      </ul>
+                      <div className="fw-bold">Total: ${orderSummary.totalPrice.toFixed(2)}</div>
+                      <div className="mt-3">
+                        <h6>Ship to</h6>
+                        <div>{orderSummary.address.fullName}</div>
+                        <div>{orderSummary.address.line1}</div>
+                        {orderSummary.address.line2 && <div>{orderSummary.address.line2}</div>}
+                        <div>{orderSummary.address.city} — {orderSummary.address.postal}</div>
+                        {orderSummary.address.phone && <div>Phone: {orderSummary.address.phone}</div>}
+                      </div>
+                      <div className="d-flex gap-2 mt-3">
+                        <button className="btn btn-primary" onClick={() => { setShowCheckout(false); setOrderSummary(null); }}>Done</button>
+                        <Link className="btn btn-secondary" to="/products" onClick={() => { setShowCheckout(false); setOrderSummary(null); }}>Continue shopping</Link>
+                      </div>
+                    </div>
+                  )}
+                </Modal>
+              )}
               <div className="fw-bold">Total: ${totalPrice.toFixed(2)}</div>
             </div>
           </div>
