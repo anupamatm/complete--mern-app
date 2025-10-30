@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../services/api';
 import ProductForm from '../components/ProductForm';
+import Modal from '../components/Modal';
 import { useAuth } from '../context/AuthContext';
 
 export default function Products() {
@@ -71,9 +72,9 @@ export default function Products() {
       </div>
 
       {showForm && (
-        <div className="mb-3">
+        <Modal title={editing ? 'Edit product' : 'Add product'} onClose={() => { setShowForm(false); setEditing(null); }}>
           <ProductForm initial={editing} onSubmit={editing ? handleEdit : handleAdd} onCancel={() => { setShowForm(false); setEditing(null); }} submitLabel={editing ? 'Update' : 'Create'} />
-        </div>
+        </Modal>
       )}
 
       <div className="row">

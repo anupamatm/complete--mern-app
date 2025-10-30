@@ -27,9 +27,10 @@ exports.createProduct = async (req, res) => {
       category: categoryDoc ? categoryDoc._id : undefined,
       imageUrl
     });
-    await product.save();
-    const populated = await product.populate('category').execPopulate();
-    res.status(201).json(populated);
+  await product.save();
+  // Mongoose 6+: document.populate returns a promise
+  await product.populate('category');
+  res.status(201).json(product);
   } catch (err) {
     console.error('createProduct err', err);
     res.status(500).json({ message: err.message });
@@ -91,15 +92,16 @@ exports.updateProduct = async (req, res) => {
     if (req.file) {
       // remove old image if present
       if (product.imageUrl) {
-        const oldPath = path.join(__dirname, '..', product.imageUrl);
-        try { fs.unlinkSync(oldPath); } catch (e) {}
+        const oldRel = product.imageUrl.replace(/^\//, '');
+        const oldPath = path.join(__dirname, '..', oldRel);
+        try { fs.unlinkSync(oldPath); } catch (e) { console.warn('failed remove old image', e); }
       }
       product.imageUrl = `/uploads/${req.file.filename}`;
     }
 
-    await product.save();
-    const populated = await product.populate('category').execPopulate();
-    res.json(populated);
+  await product.save();
+  await product.populate('category');
+  res.json(product);
   } catch (err) {
     console.error('updateProduct err', err);
     res.status(500).json({ message: err.message });
@@ -111,10 +113,12 @@ exports.deleteProduct = async (req, res) => {
     const product = await Product.findById(req.params.id);
     if (!product) return res.status(404).json({ message: 'Not found' });
     if (product.imageUrl) {
-      const imgPath = path.join(__dirname, '..', product.imageUrl);
-      try { fs.unlinkSync(imgPath); } catch (e) {}
+      const imgRel = product.imageUrl.replace(/^\//, '');
+      const imgPath = path.join(__dirname, '..', imgRel);
+      try { fs.unlinkSync(imgPath); } catch (e) { console.warn('failed remove image', e); }
     }
-    await product.remove();
+    // Use findByIdAndDelete to ensure deletion works across mongoose versions
+    await Product.findByIdAndDelete(req.params.id);
     res.json({ message: 'Deleted' });
   } catch (err) {
     console.error('deleteProduct err', err);
