@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function ProductForm({ initial = {}, onSubmit, onCancel, submitLabel = 'Save' }) {
   const [form, setForm] = useState({ name: '', description: '', price: '', category: '', image: null });
+  const [categories, setCategories] = useState([]);
 
   useEffect(() => {
     if (initial) {
@@ -14,6 +17,26 @@ export default function ProductForm({ initial = {}, onSubmit, onCancel, submitLa
       });
     }
   }, [initial]);
+
+  const { loading } = useAuth();
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadCats() {
+      try {
+        const res = await api.get('/api/categories');
+        if (!mounted) return;
+        setCategories(res.data.items || []);
+      } catch (err) {
+        // ignore unauthorized while auth is restoring
+        if (err?.response?.status === 401) return;
+        // otherwise ignore but log for debugging
+        console.warn('Failed to load categories', err?.response || err);
+      }
+    }
+    if (!loading) loadCats();
+    return () => { mounted = false; };
+  }, [loading]);
 
   const handleChange = e => {
     const { name, value } = e.target;
@@ -52,7 +75,11 @@ export default function ProductForm({ initial = {}, onSubmit, onCancel, submitLa
       </div>
       <div className="mb-2">
         <label className="form-label">Category</label>
-        <input className="form-control" name="category" value={form.category} onChange={handleChange} />
+        <select className="form-select mb-2" name="category" value={form.category} onChange={handleChange}>
+          <option value="">-- choose category --</option>
+          {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
+        </select>
+        <input className="form-control" name="category" value={form.category} onChange={handleChange} placeholder="Or type a new category" />
       </div>
       <div className="mb-2">
         <label className="form-label">Image</label>

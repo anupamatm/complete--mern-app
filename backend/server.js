@@ -6,6 +6,7 @@ const cookieParser = require("cookie-parser");
 require("dotenv").config();
 const authRoutes = require("./routes/auth");
 const productRoutes = require("./routes/productRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
 
 const app = express();
 // Allow credentials so httpOnly refresh cookie can be sent
@@ -22,5 +23,6 @@ app.use("/api/auth", authRoutes);
 app.use('/uploads', express.static(require('path').join(__dirname, 'uploads')));
 
 app.use('/api/products', productRoutes);
+app.use('/api/categories', categoryRoutes);
 
 app.listen(process.env.PORT, () => console.log(`Server running on port ${process.env.PORT}`));

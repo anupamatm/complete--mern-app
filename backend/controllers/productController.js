@@ -1,5 +1,6 @@
 const Product = require('../models/Product');
 const Category = require('../models/Category');
+const mongoose = require('mongoose');
 const fs = require('fs');
 const path = require('path');
 
@@ -46,8 +47,14 @@ exports.listProducts = async (req, res) => {
       filter.name = { $regex: q, $options: 'i' };
     }
     if (category) {
-      // allow category id or name
-      const cat = await Category.findOne({ $or: [{ _id: category }, { name: category }] });
+      // allow category id or name. Avoid casting errors by checking ObjectId validity first.
+      let cat = null;
+      if (mongoose.Types.ObjectId.isValid(category)) {
+        cat = await Category.findById(category);
+      }
+      if (!cat) {
+        cat = await Category.findOne({ name: category });
+      }
       if (cat) filter.category = cat._id;
       else return res.json({ items: [], total: 0 });
     }

@@ -10,17 +10,39 @@ export default function Products() {
   const isAdmin = user?.role === 'admin';
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
+  const [categories, setCategories] = useState([]);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
+  const { loading } = useAuth();
+
   const fetchProducts = useCallback(async () => {
+    if (loading) return; // don't call while auth is being restored
     try {
       const res = await api.get('/api/products', { params: { q, category } });
       setItems(res.data.items || []);
     } catch (err) {
+      // if unauthorized during initial mount, don't spam alerts
+      if (err?.response?.status === 401) return;
       alert(err?.response?.data?.message || err.message);
     }
-  }, [q, category]);
+  }, [q, category, loading]);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadCats() {
+      try {
+        const res = await api.get('/api/categories');
+        if (!mounted) return;
+        setCategories(res.data.items || []);
+      } catch (err) {
+        if (err?.response?.status === 401) return;
+        console.warn('Failed to load categories for filter', err?.response || err);
+      }
+    }
+    if (!loading) loadCats();
+    return () => { mounted = false; };
+  }, [loading]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -68,7 +90,10 @@ export default function Products() {
 
       <div className="mb-3 d-flex gap-2">
         <input className="form-control" placeholder="Search by name" value={q} onChange={e => setQ(e.target.value)} />
-        <input className="form-control" placeholder="Filter by category" value={category} onChange={e => setCategory(e.target.value)} />
+        <select className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
+          <option value="">-- all categories --</option>
+          {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
+        </select>
       </div>
 
       {showForm && (
