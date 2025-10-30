@@ -80,6 +80,19 @@ export default function Products() {
 
   const startEdit = (p) => { setEditing(p); setShowForm(true); };
 
+  const addToCart = async (productId) => {
+    try {
+      await api.post('/api/cart', { product: productId, qty: 1 });
+      alert('Added to cart');
+    } catch (err) {
+      if (err?.response?.status === 401) {
+        alert('Please login to add to cart');
+        return;
+      }
+      alert(err?.response?.data?.message || err.message);
+    }
+  };
+
   return (
     <div className="container">
       <div className="d-flex justify-content-between align-items-center mb-3">
@@ -117,12 +130,15 @@ export default function Products() {
                 <p className="card-text">{p.description}</p>
                 <p className="mb-1"><strong>Price:</strong> ${p.price}</p>
                 {p.category && <p className="mb-1"><strong>Category:</strong> {p.category.name}</p>}
-                {isAdmin && (
-                  <div className="d-flex gap-2 mt-2">
-                    <button className="btn btn-sm btn-outline-primary" onClick={() => startEdit(p)}>Edit</button>
-                    <button className="btn btn-sm btn-outline-danger" onClick={() => handleDelete(p._id)}>Delete</button>
-                  </div>
-                )}
+                <div className="d-flex gap-2 mt-2">
+                  {!isAdmin && <button className="btn btn-sm btn-outline-primary" onClick={() => addToCart(p._id)}>Add to cart</button>}
+                  {isAdmin && (
+                    <>
+                      <button className="btn btn-sm btn-outline-primary" onClick={() => startEdit(p)}>Edit</button>
+                      <button className="btn btn-sm btn-outline-danger" onClick={() => handleDelete(p._id)}>Delete</button>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </div>
