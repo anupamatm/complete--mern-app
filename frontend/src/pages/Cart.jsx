@@ -7,14 +7,18 @@ export default function Cart() {
   const { loading } = useAuth();
   const [items, setItems] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
+  const [totalPrice, setTotalPrice] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
   const fetchCart = async () => {
     try {
       const res = await api.get('/api/cart');
-      setItems(res.data.items || []);
+      const its = res.data.items || [];
+      setItems(its);
       setTotalItems(res.data.totalItems || 0);
+      const tp = its.reduce((s, it) => s + ((it.product?.price || 0) * (it.qty || 0)), 0);
+      setTotalPrice(tp);
     } catch (err) {
       if (err?.response?.status === 401) return;
       setError(err?.response?.data?.message || err.message);
@@ -30,8 +34,13 @@ export default function Cart() {
     setBusy(true);
     try {
       const res = await api.post('/api/cart', { product: productId, qty });
-      setItems(res.data.items || []);
+      const its = res.data.items || [];
+      setItems(its);
       setTotalItems(res.data.totalItems || 0);
+      const tp = its.reduce((s, it) => s + ((it.product?.price || 0) * (it.qty || 0)), 0);
+      setTotalPrice(tp);
+      // notify navbar and other listeners
+      window.dispatchEvent(new Event('cartUpdated'));
     } catch (err) {
       alert(err?.response?.data?.message || err.message);
     } finally { setBusy(false); }
@@ -42,8 +51,12 @@ export default function Cart() {
     setBusy(true);
     try {
       const res = await api.delete(`/api/cart/${productId}`);
-      setItems(res.data.items || []);
+      const its = res.data.items || [];
+      setItems(its);
       setTotalItems(res.data.totalItems || 0);
+      const tp = its.reduce((s, it) => s + ((it.product?.price || 0) * (it.qty || 0)), 0);
+      setTotalPrice(tp);
+      window.dispatchEvent(new Event('cartUpdated'));
     } catch (err) {
       alert(err?.response?.data?.message || err.message);
     } finally { setBusy(false); }
@@ -55,6 +68,8 @@ export default function Cart() {
       await api.delete('/api/cart');
       setItems([]);
       setTotalItems(0);
+      setTotalPrice(0);
+      window.dispatchEvent(new Event('cartUpdated'));
     } catch (err) {
       alert(err?.response?.data?.message || err.message);
     }
@@ -94,6 +109,11 @@ export default function Cart() {
               </div>
             </div>
           ))}
+          <div className="list-group-item d-flex justify-content-end align-items-center">
+            <div>
+              <div className="fw-bold">Total: ${totalPrice.toFixed(2)}</div>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -83,6 +83,8 @@ export default function Products() {
   const addToCart = async (productId) => {
     try {
       await api.post('/api/cart', { product: productId, qty: 1 });
+      // notify other parts of app (navbar) that cart changed
+      window.dispatchEvent(new Event('cartUpdated'));
       alert('Added to cart');
     } catch (err) {
       if (err?.response?.status === 401) {

@@ -49,8 +49,10 @@ export default function ProductDetails() {
       setBusy(true);
       const sendQty = Number(qty) > 0 ? Number(qty) : 1;
   await api.post('/api/cart', { product: id, qty: sendQty });
-      // give quick feedback
-      alert(`Added ${sendQty} × ${product.name} to cart`);
+  // notify navbar/cart listeners
+  window.dispatchEvent(new Event('cartUpdated'));
+  // give quick feedback
+  alert(`Added ${sendQty} × ${product.name} to cart`);
       // optionally update local product/cart UI in future
     } catch (err) {
       if (err?.response?.status === 401) {
