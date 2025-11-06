@@ -22,7 +22,12 @@ const orderSchema = new mongoose.Schema({
   totalItems: Number,
   totalPrice: Number,
   address: addressSchema,
-  status: { type: String, default: 'pending' }
+  status: { type: String, default: 'pending' },
+  payment: {
+    provider: String,
+    sessionId: String,
+    intentId: String
+  }
 }, { timestamps: true });
 
 module.exports = mongoose.model('Order', orderSchema);

@@ -2,12 +2,11 @@ import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import { useNavigate } from 'react-router-dom';
 import Modal from '../components/Modal';
 
 export default function Cart() {
   const { loading } = useAuth();
-  const navigate = useNavigate();
+  
   const [items, setItems] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPrice, setTotalPrice] = useState(0);
@@ -107,33 +106,21 @@ export default function Cart() {
     setCheckoutMode('review');
   };
 
-  // Mock payment step, then create order on server and send invoice
+  // Create a Stripe Checkout session on the server and redirect the browser
   const processPayment = async () => {
+    setBusy(true);
     try {
-      // simulate a small delay for payment
-      await new Promise(r => setTimeout(r, 700));
-      const res = await api.post('/api/orders', { address });
-      const order = res.data;
-      setOrderSummary({
-        id: order._1 || order._id || order.id,
-        items: order.items.map(it => ({ name: it.name, qty: it.qty, price: it.price })),
-        totalItems: order.totalItems,
-        totalPrice: order.totalPrice,
-        address: order.address
-      });
-      // clear local cart state
-      setItems([]);
-      setTotalItems(0);
-      setTotalPrice(0);
-      window.dispatchEvent(new Event('cartUpdated'));
-      setCheckoutMode('summary');
-      // show confirmation and navigate to My Orders
-      alert(`Payment successful — order #${order._id || order.id}`);
-      setShowCheckout(false);
-      // navigate user to orders page
-      navigate('/orders');
+      const res = await api.post('/api/payments/create-checkout-session', { address });
+      if (res.data && res.data.url) {
+        // redirect to Stripe Checkout
+        window.location = res.data.url;
+        return;
+      }
+      throw new Error('No checkout url returned from server');
     } catch (err) {
       alert(err?.response?.data?.message || err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -226,7 +213,7 @@ export default function Cart() {
                         {orderSummary.address.phone && <div>Phone: {orderSummary.address.phone}</div>}
                       </div>
                       <div className="d-flex gap-2 mt-3">
-                        <button className="btn btn-success" onClick={processPayment}>Pay (mock)</button>
+                        <button className="btn btn-success" onClick={processPayment} disabled={busy}>{busy ? 'Processing...' : 'Proceed to payment'}</button>
                         <button className="btn btn-secondary" onClick={() => setCheckoutMode('form')}>Back</button>
                       </div>
                     </div>
